@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/x-icon" href="./ex-logo.png" />
+    <title>IK / FK Controls</title>
+    <script type="module" src="/src/main.ts"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0f0f13;
+        --surface: #1a1a22;
+        --surface2: #22222e;
+        --border: rgba(255, 255, 255, 0.08);
+        --border2: rgba(255, 255, 255, 0.14);
+        --text: #e8e6f0;
+        --muted: #8a88a0;
+        --accent: #7c6ff7;
+        --accent2: #5dcaa5;
+        --danger: #e85d7a;
+        --warn: #f0993c;
+        --radius: 8px;
+        --radius-lg: 12px;
+      }
+
+      /* ── Page shell: two columns, full viewport, no outer scroll ── */
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+      }
+
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        font-size: 13px;
+        background: var(--bg);
+        color: var(--text);
+        display: flex;
+        align-items: stretch;
+      }
+
+      /*
+        Excalibur appends <canvas> directly to <body>.
+        This rule makes it fill the left column naturally —
+        no position:fixed needed, no transform hacks.
+      */
+      canvas {
+        display: block;
+        flex-shrink: 0;
+        align-self: center; /* vertically center inside the flex row   */
+        max-width: calc(100vw - 300px); /* never crowd the controls panel out  */
+        max-height: 100vh;
+      }
+
+      /* ── Right column: scrollable controls ── */
+      #controls-col {
+        flex: 1;
+        min-width: 280px;
+        max-width: 360px;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 16px;
+        border-left: 0.5px solid var(--border);
+      }
+
+      /* ── Panel cards ── */
+      .panel {
+        background: var(--surface);
+        border: 0.5px solid var(--border2);
+        border-radius: var(--radius-lg);
+        padding: 14px 16px;
+        margin-bottom: 10px;
+      }
+
+      .section-head {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .section-head::after {
+        content: "";
+        flex: 1;
+        height: 0.5px;
+        background: var(--border);
+      }
+
+      /* ── Control rows ── */
+      .row {
+        display: grid;
+        grid-template-columns: 108px 1fr 42px;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .row label {
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+      }
+      .row .val {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text);
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ── Range sliders ── */
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--surface2);
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 2px solid var(--bg);
+        cursor: pointer;
+        transition: transform 0.1s;
+      }
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.2);
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 2px solid var(--bg);
+        cursor: pointer;
+      }
+
+      /* ── Checkboxes ── */
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+        cursor: pointer;
+      }
+      .check-row label {
+        font-size: 12px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      input[type="checkbox"] {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border: 1.5px solid var(--border2);
+        background: var(--surface2);
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        transition:
+          background 0.15s,
+          border-color 0.15s;
+        flex-shrink: 0;
+      }
+      input[type="checkbox"]:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      input[type="checkbox"]:checked::after {
+        content: "";
+        width: 5px;
+        height: 9px;
+        border: 2px solid #fff;
+        border-top: none;
+        border-left: none;
+        transform: rotate(42deg) translate(-1px, -1px);
+      }
+
+      /* ── Algorithm pills ── */
+      .pill-group {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .pill {
+        padding: 5px 14px;
+        border-radius: 99px;
+        border: 1px solid var(--border2);
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.15s;
+        background: transparent;
+      }
+      .pill:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+      .pill.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+
+      /* ── Bone colour dots ── */
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 4px;
+        flex-shrink: 0;
+      }
+
+      /* ── Hint text ── */
+      .hint {
+        font-size: 11px;
+        color: var(--muted);
+        border-left: 2px solid var(--border2);
+        padding: 4px 8px;
+        margin: -2px 0 10px;
+        line-height: 1.5;
+      }
+
+      /* ── Status bar ── */
+      #status {
+        background: var(--surface2);
+        border: 0.5px solid var(--border);
+        border-radius: var(--radius);
+        padding: 8px 12px;
+        font-size: 11px;
+        font-family: ui-monospace, monospace;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .status-ok {
+        color: var(--accent2);
+      }
+      .status-fail {
+        color: var(--danger);
+      }
+      #status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--muted);
+        flex-shrink: 0;
+      }
+      #status-dot.ok {
+        background: var(--accent2);
+        box-shadow: 0 0 6px var(--accent2);
+      }
+      #status-dot.fail {
+        background: var(--danger);
+      }
+
+      /* ── Copy button ── */
+      #copy-btn {
+        display: block;
+        width: 100%;
+        padding: 9px;
+        background: transparent;
+        border: 1px solid var(--border2);
+        border-radius: var(--radius);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.15s;
+        margin-bottom: 10px;
+      }
+      #copy-btn:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+      #copy-btn.copied {
+        border-color: var(--accent2);
+        color: var(--accent2);
+      }
+
+      /* ── Thin scrollbar on the controls column ── */
+      #controls-col::-webkit-scrollbar {
+        width: 4px;
+      }
+      #controls-col::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      #controls-col::-webkit-scrollbar-thumb {
+        background: var(--border2);
+        border-radius: 2px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!--
+      Excalibur will inject <canvas> as the first child of <body>.
+      The flex layout above places it on the left automatically.
+    -->
+
+    <div id="controls-col">
+      <!-- ── Status ── -->
+      <div id="status">
+        <div id="status-dot"></div>
+        <span id="status-text">Waiting for game connection…</span>
+      </div>
+
+      <!-- ── Algorithm ── -->
+      <div class="panel">
+        <div class="section-head">Algorithm</div>
+        <div class="pill-group">
+          <button class="pill active" id="btn-fabrik" onclick="setAlgo('FABRIK')">FABRIK</button>
+          <button class="pill" id="btn-ccd" onclick="setAlgo('CCD')">CCD</button>
+        </div>
+        <div class="hint" id="algo-hint">FABRIK: position-based, fast convergence on long chains.</div>
+      </div>
+
+      <!-- ── Solver ── -->
+      <div class="panel">
+        <div class="section-head">Solver</div>
+        <div class="row">
+          <label>Max iterations</label>
+          <input type="range" id="s-iter" min="1" max="40" step="1" value="10" oninput="emit()" />
+          <span class="val" id="v-iter">10</span>
+        </div>
+        <div class="row">
+          <label>Tolerance (px)</label>
+          <input type="range" id="s-tol" min="0.1" max="20" step="0.1" value="1" oninput="emit()" />
+          <span class="val" id="v-tol">1.0</span>
+        </div>
+        <div class="hint">Low iterations = fast but imprecise. High tolerance = early exit.</div>
+      </div>
+
+      <!-- ── Bone Lengths ── -->
+      <div class="panel">
+        <div class="section-head">Bone lengths</div>
+        <div class="row">
+          <label><span class="dot" style="background: #e63946"></span>Shoulder</label>
+          <input type="range" id="s-l0" min="20" max="120" step="1" value="70" oninput="emit()" />
+          <span class="val" id="v-l0">70</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #f4a261"></span>Upper arm</label>
+          <input type="range" id="s-l1" min="20" max="120" step="1" value="70" oninput="emit()" />
+          <span class="val" id="v-l1">70</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #2a9d8f"></span>Forearm</label>
+          <input type="range" id="s-l2" min="20" max="120" step="1" value="55" oninput="emit()" />
+          <span class="val" id="v-l2">55</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #e9c46a"></span>Hand</label>
+          <input type="range" id="s-l3" min="10" max="80" step="1" value="35" oninput="emit()" />
+          <span class="val" id="v-l3">35</span>
+        </div>
+      </div>
+
+      <!-- ── Stiffness ── -->
+      <div class="panel">
+        <div class="section-head">Stiffness</div>
+        <div class="row">
+          <label><span class="dot" style="background: #e63946"></span>Shoulder</label>
+          <input type="range" id="s-st0" min="0" max="1" step="0.01" value="1.00" oninput="emit()" />
+          <span class="val" id="v-st0">1.00</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #f4a261"></span>Upper arm</label>
+          <input type="range" id="s-st1" min="0" max="1" step="0.01" value="0.90" oninput="emit()" />
+          <span class="val" id="v-st1">0.90</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #2a9d8f"></span>Forearm</label>
+          <input type="range" id="s-st2" min="0" max="1" step="0.01" value="0.85" oninput="emit()" />
+          <span class="val" id="v-st2">0.85</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #e9c46a"></span>Hand</label>
+          <input type="range" id="s-st3" min="0" max="1" step="0.01" value="1.00" oninput="emit()" />
+          <span class="val" id="v-st3">1.00</span>
+        </div>
+        <div class="hint">0 = rigid (ignores IK). 1 = fully flexible.</div>
+      </div>
+
+      <!-- ── Joint Constraints ── -->
+      <div class="panel">
+        <div class="section-head">Joint constraints (±deg)</div>
+        <div class="row">
+          <label><span class="dot" style="background: #e63946"></span>Shoulder</label>
+          <input type="range" id="s-c0" min="10" max="180" step="1" value="150" oninput="emit()" />
+          <span class="val" id="v-c0">±150°</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #f4a261"></span>Upper arm</label>
+          <input type="range" id="s-c1" min="10" max="180" step="1" value="135" oninput="emit()" />
+          <span class="val" id="v-c1">±135°</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #2a9d8f"></span>Forearm</label>
+          <input type="range" id="s-c2" min="10" max="180" step="1" value="110" oninput="emit()" />
+          <span class="val" id="v-c2">±110°</span>
+        </div>
+        <div class="row">
+          <label><span class="dot" style="background: #e9c46a"></span>Hand</label>
+          <input type="range" id="s-c3" min="10" max="180" step="1" value="180" oninput="emit()" />
+          <span class="val" id="v-c3">±180°</span>
+        </div>
+        <div class="hint">Symmetric ±limit in local bone space. 180° = unconstrained.</div>
+      </div>
+
+      <!-- ── Pole Vector ── -->
+      <div class="panel">
+        <div class="section-head">Pole vector</div>
+        <label class="check-row">
+          <input type="checkbox" id="s-pole" onchange="emit()" />
+          <label for="s-pole">Enable pole vector</label>
+        </label>
+        <div class="row">
+          <label>X offset</label>
+          <input type="range" id="s-px" min="-300" max="300" step="1" value="0" oninput="emit()" />
+          <span class="val" id="v-px">0</span>
+        </div>
+        <div class="row">
+          <label>Y offset</label>
+          <input type="range" id="s-py" min="-300" max="300" step="1" value="-120" oninput="emit()" />
+          <span class="val" id="v-py">-120</span>
+        </div>
+        <div class="hint">Biases elbow direction. Offset is relative to chain root.</div>
+      </div>
+
+      <!-- ── Debug ── -->
+      <div class="panel">
+        <div class="section-head">Debug rendering</div>
+        <label class="check-row">
+          <input type="checkbox" id="s-angles" onchange="emit()" checked />
+          <label for="s-angles">Show joint angles</label>
+        </label>
+        <label class="check-row">
+          <input type="checkbox" id="s-ring" onchange="emit()" checked />
+          <label for="s-ring">Show reach ring</label>
+        </label>
+      </div>
+
+      <!-- ── Copy ── -->
+      <button id="copy-btn" onclick="copyJSON()">Copy current params as JSON</button>
+    </div>
+    <!-- /#controls-col -->
+
+    <script>
+      let algo = "FABRIK";
+
+      function g(id) {
+        return document.getElementById(id);
+      }
+      function gv(id) {
+        return parseFloat(g(id).value);
+      }
+
+      function setAlgo(a) {
+        algo = a;
+        g("btn-fabrik").classList.toggle("active", a === "FABRIK");
+        g("btn-ccd").classList.toggle("active", a === "CCD");
+        g("algo-hint").textContent =
+          a === "FABRIK"
+            ? "FABRIK: position-based, fast convergence on long chains."
+            : "CCD: angle-based, iterates bone by bone. Better with tight constraints.";
+        emit();
+      }
+
+      function buildParams() {
+        return {
+          algorithm: algo,
+          solver: {
+            maxIterations: Math.round(gv("s-iter")),
+            tolerance: parseFloat(gv("s-tol").toFixed(1)),
+          },
+          bones: [
+            {
+              name: "shoulder",
+              length: gv("s-l0"),
+              stiffness: parseFloat(gv("s-st0").toFixed(2)),
+              constraintDeg: Math.round(gv("s-c0")),
+              constraintRad: (gv("s-c0") * Math.PI) / 180,
+            },
+            {
+              name: "upperArm",
+              length: gv("s-l1"),
+              stiffness: parseFloat(gv("s-st1").toFixed(2)),
+              constraintDeg: Math.round(gv("s-c1")),
+              constraintRad: (gv("s-c1") * Math.PI) / 180,
+            },
+            {
+              name: "forearm",
+              length: gv("s-l2"),
+              stiffness: parseFloat(gv("s-st2").toFixed(2)),
+              constraintDeg: Math.round(gv("s-c2")),
+              constraintRad: (gv("s-c2") * Math.PI) / 180,
+            },
+            {
+              name: "hand",
+              length: gv("s-l3"),
+              stiffness: parseFloat(gv("s-st3").toFixed(2)),
+              constraintDeg: Math.round(gv("s-c3")),
+              constraintRad: (gv("s-c3") * Math.PI) / 180,
+            },
+          ],
+          poleVector: {
+            enabled: g("s-pole").checked,
+            offsetX: Math.round(gv("s-px")),
+            offsetY: Math.round(gv("s-py")),
+          },
+          debug: {
+            showAngles: g("s-angles").checked,
+            showRing: g("s-ring").checked,
+          },
+        };
+      }
+
+      function updateLabels() {
+        g("v-iter").textContent = Math.round(gv("s-iter"));
+        g("v-tol").textContent = parseFloat(gv("s-tol")).toFixed(1);
+        g("v-l0").textContent = Math.round(gv("s-l0"));
+        g("v-l1").textContent = Math.round(gv("s-l1"));
+        g("v-l2").textContent = Math.round(gv("s-l2"));
+        g("v-l3").textContent = Math.round(gv("s-l3"));
+        g("v-st0").textContent = parseFloat(gv("s-st0")).toFixed(2);
+        g("v-st1").textContent = parseFloat(gv("s-st1")).toFixed(2);
+        g("v-st2").textContent = parseFloat(gv("s-st2")).toFixed(2);
+        g("v-st3").textContent = parseFloat(gv("s-st3")).toFixed(2);
+        g("v-c0").textContent = "±" + Math.round(gv("s-c0")) + "°";
+        g("v-c1").textContent = "±" + Math.round(gv("s-c1")) + "°";
+        g("v-c2").textContent = "±" + Math.round(gv("s-c2")) + "°";
+        g("v-c3").textContent = "±" + Math.round(gv("s-c3")) + "°";
+        g("v-px").textContent = Math.round(gv("s-px"));
+        g("v-py").textContent = Math.round(gv("s-py"));
+      }
+
+      function emit() {
+        updateLabels();
+        const params = buildParams();
+        window.dispatchEvent(new CustomEvent("ik-params", { detail: params }));
+        try {
+          window.parent.dispatchEvent(new CustomEvent("ik-params", { detail: params }));
+        } catch (e) {}
+        try {
+          window.parent.postMessage({ type: "ik-params", detail: params }, "*");
+        } catch (e) {}
+        updateStatus(params);
+      }
+
+      window.ikControlsAck = function (info) {
+        const dot = g("status-dot");
+        const text = g("status-text");
+        if (info.converged) {
+          dot.className = "ok";
+          text.innerHTML =
+            '<span class="status-ok">Converged</span> — tip dist: ' +
+            parseFloat(info.tipDist).toFixed(1) +
+            "px, iters used: " +
+            info.iterations;
+        } else {
+          dot.className = "fail";
+          text.innerHTML =
+            '<span class="status-fail">Not converged</span> — tip dist: ' +
+            parseFloat(info.tipDist).toFixed(1) +
+            "px (target may be out of reach)";
+        }
+      };
+
+      function updateStatus(params) {
+        const total = params.bones.reduce((s, b) => s + b.length, 0);
+        g("status-text").textContent = "Params dispatched — total reach: " + total + "px";
+        g("status-dot").className = "";
+      }
+
+      function copyJSON() {
+        navigator.clipboard.writeText(JSON.stringify(buildParams(), null, 2)).then(() => {
+          const btn = g("copy-btn");
+          btn.textContent = "Copied!";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = "Copy current params as JSON";
+            btn.classList.remove("copied");
+          }, 1800);
+        });
+      }
+
+      updateLabels();
+      emit();
+
+      window.addEventListener("message", e => {
+        if (e.data && e.data.type === "ik-ack") window.ikControlsAck(e.data);
+      });
+    </script>
+  </body>
+</html>
